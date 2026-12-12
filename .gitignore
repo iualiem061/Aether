@@ -1,0 +1,10 @@
+# AetherGUI build output
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.externalNativeBuild/
+.cxx/
