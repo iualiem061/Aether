@@ -18,6 +18,10 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+  actions: read
+
 jobs:
   build:
     name: Build Aether GUI APK
