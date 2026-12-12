@@ -77,7 +77,7 @@ jobs:
             mv out/app-release-unsigned.apk out/app-release.apk
           fi
           if [ "${{ github.ref_type }}" = "tag" ]; then
-            mv out/app-release.apk "out/AetherGUI-${GITHUB_REF_NAME}-release.apk"
+            mv out/app-release.apk "out/Aether-${GITHUB_REF_NAME}-release.apk"
           fi
           cd out
           sha256sum *.apk | tee SHA256SUMS.txt
