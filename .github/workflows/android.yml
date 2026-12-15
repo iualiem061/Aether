@@ -93,6 +93,10 @@ jobs:
           sha256sum *.apk | tee SHA256SUMS.txt
 
       - name: Upload build artifact
+        # The release asset below is the real deliverable; this artifact copy
+        # is a convenience only. Private-repo artifact storage is tight (the
+        # quota filled at v1.0.14), so never let a full quota block a release.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: aethergui-${{ inputs.build_type || 'release' }}-apk
