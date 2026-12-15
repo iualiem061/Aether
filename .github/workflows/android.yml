@@ -26,7 +26,10 @@ jobs:
   build:
     name: Build Aether GUI APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # v1.0.12+: the psiphon engine and a cold dependency cache push the
+    # first build of a dependency change past 60 minutes on the shared
+    # runner - give it room, the cache makes later builds minutes again.
+    timeout-minutes: 120
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
