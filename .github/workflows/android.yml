@@ -26,7 +26,10 @@ jobs:
   build:
     name: Build Aether GUI APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # v1.0.12+: the psiphon engine and a cold dependency cache push the
+    # first build of a dependency change past 60 minutes on the shared
+    # runner - give it room, the cache makes later builds minutes again.
+    timeout-minutes: 120
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -35,6 +38,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Instagram release gate (aliem061 must sit in its place)
+        # v1.1.1, the creator's hard rule: if the Instagram id is not in the
+        # app, the build NEVER runs. This step is deliberately first - a
+        # missing/mistyped id fails the build before any compilation.
+        run: python3 scripts/gate_aliem061.py
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -79,17 +88,38 @@ jobs:
           set -e
           mkdir -p out
           find app/build/outputs/apk -name "*.apk" -exec cp {} out/ \;
-          if [ -f out/app-release-unsigned.apk ]; then
+          if [ -f out/app-release-unsigned.apk ] || ls out/*-unsigned.apk >/dev/null 2>&1; then
             echo "::warning::Release APK is UNSIGNED (signing secrets not configured) — do not distribute it."
-            mv out/app-release-unsigned.apk out/app-release.apk
           fi
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            mv out/app-release.apk "out/Aether-${GITHUB_REF_NAME}-release.apk"
-          fi
+          # v1.1.1: the ABI splits produce one APK per CPU family plus the
+          # universal one - name them all Aether-<tag>-<abi>.apk for the
+          # release page, exactly the "build for every phone type" ask.
           cd out
+          for f in app-*-release.apk app-release-unsigned.apk; do
+            [ -f "$f" ] || continue
+            abi=""
+            case "$f" in
+              app-arm64-v8a-*)    abi="arm64-v8a" ;;
+              app-armeabi-v7a-*)  abi="armeabi-v7a" ;;
+              app-x86_64-*)       abi="x86_64" ;;
+              app-universal-*)    abi="universal" ;;
+              *)                  abi="release" ;;
+            esac
+            if [ "${{ github.ref_type }}" = "tag" ]; then
+              if [ "$abi" = "release" ]; then
+                mv "$f" "Aether-${GITHUB_REF_NAME}-release.apk"
+              else
+                mv "$f" "Aether-${GITHUB_REF_NAME}-${abi}.apk"
+              fi
+            fi
+          done
           sha256sum *.apk | tee SHA256SUMS.txt
 
       - name: Upload build artifact
+        # The release asset below is the real deliverable; this artifact copy
+        # is a convenience only. Private-repo artifact storage is tight (the
+        # quota filled at v1.0.14), so never let a full quota block a release.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: aethergui-${{ inputs.build_type || 'release' }}-apk
